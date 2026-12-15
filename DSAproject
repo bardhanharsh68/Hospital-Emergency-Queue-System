@@ -1,0 +1,185 @@
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Scanner;
+
+class Patient {
+    private final String name;
+    private final int age;
+    private final int severity;      // 1 = Critical, 2 = Serious, 3 = Minor
+    private final int arrivalOrder;  // order in which the patient arrived
+
+    public Patient(String name, int age, int severity, int arrivalOrder) {
+        this.name = name;
+        this.age = age;
+        this.severity = severity;
+        this.arrivalOrder = arrivalOrder;
+    }
+
+    public String getName() { return name; }
+    public int getAge() { return age; }
+    public int getSeverity() { return severity; }
+    public int getArrivalOrder() { return arrivalOrder; }
+
+    public String getSeverityLabel() {
+        switch (severity) {
+            case 1: return "Critical";
+            case 2: return "Serious";
+            default: return "Minor";
+        }
+    }
+
+    @Override
+    public String toString() {
+        return name + " - Age " + age + " - " + getSeverityLabel();
+    }
+}
+
+class EmergencyQueue {
+    private final Patient[] patients;   // Array (DSA)
+    private int count;                  // number of waiting patients
+    private int arrivalCounter;         // arrival number for each new patient
+
+    public EmergencyQueue(int capacity) {
+        patients = new Patient[capacity];
+        count = 0;
+        arrivalCounter = 0;
+    }
+
+    // Add a patient: O(1)
+    public boolean addPatient(String name, int age, int severity) {
+        if (count == patients.length) {
+            System.out.println("Queue is full. Cannot add patient.");
+            return false;
+        }
+        arrivalCounter++;
+        patients[count] = new Patient(name, age, severity, arrivalCounter);
+        count++;
+        return true;
+    }
+
+    // Treat the most urgent patient and remove them from the queue: O(n)
+    // Linear search (minimum finding) + tie-breaking by arrival order
+    public Patient treatNextPatient() {
+        if (count == 0) {
+            System.out.println("No patients are waiting.");
+            return null;
+        }
+
+        int bestIndex = 0;
+        for (int i = 1; i < count; i++) {
+            Patient current = patients[i];
+            Patient best = patients[bestIndex];
+
+            if (current.getSeverity() < best.getSeverity()
+                || (current.getSeverity() == best.getSeverity()
+                    && current.getArrivalOrder() < best.getArrivalOrder())) {
+                bestIndex = i;
+            }
+        }
+
+        Patient treated = patients[bestIndex];
+
+        // Deletion: shift the remaining elements to the left
+        for (int i = bestIndex; i < count - 1; i++) {
+            patients[i] = patients[i + 1];
+        }
+        patients[count - 1] = null;
+        count--;
+
+        return treated;
+    }
+
+    // Show ALL waiting patients in priority order (Critical -> Serious -> Minor)
+    // Sorting is done on a copy, so the original queue is not changed.
+    // Time complexity: O(n log n)
+    public void displayPriorityList() {
+        if (count == 0) {
+            System.out.println("Queue is empty.");
+            return;
+        }
+
+        Patient[] sorted = Arrays.copyOf(patients, count);
+        Arrays.sort(sorted,
+                Comparator.comparingInt(Patient::getSeverity)
+                          .thenComparingInt(Patient::getArrivalOrder));
+
+        System.out.println("Patients in priority order (" + count + " waiting):");
+        for (int i = 0; i < sorted.length; i++) {
+            Patient p = sorted[i];
+            System.out.println((i + 1) + ". " + p
+                    + "  [Arrival #" + p.getArrivalOrder() + "]");
+        }
+    }
+
+    public int getWaitingCount() {
+        return count;
+    }
+}
+
+public class Main {
+    private static Scanner sc = new Scanner(System.in);
+
+    // Helper to read a valid integer (asks again if the input is invalid)
+    private static int readInt(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String line = sc.nextLine().trim();
+            try {
+                return Integer.parseInt(line);
+            } catch (NumberFormatException e) {
+                System.out.println("Please enter a valid number only.");
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        EmergencyQueue queue = new EmergencyQueue(10);
+        int choice;
+
+        do {
+            System.out.println("\n===== Hospital Emergency Queue =====");
+            System.out.println("1. Add new patient");
+            System.out.println("2. Treat the most urgent patient");
+            System.out.println("3. View all patients in priority order");
+            System.out.println("4. Exit");
+            choice = readInt("Choose an option: ");
+
+            switch (choice) {
+                case 1: {
+                    System.out.print("Enter patient name: ");
+                    String name = sc.nextLine().trim();
+
+                    int age = readInt("Enter age: ");
+
+                    int severity = readInt("Enter severity (1=Critical, 2=Serious, 3=Minor): ");
+                    if (severity < 1 || severity > 3) {
+                        System.out.println("Invalid severity! Please enter 1, 2 or 3.");
+                    } else {
+                        if (queue.addPatient(name, age, severity)) {
+                            System.out.println("Patient added successfully.");
+                        }
+                    }
+                    break;
+                }
+                case 2: {
+                    Patient treated = queue.treatNextPatient();
+                    if (treated != null) {
+                        System.out.println("Treated: " + treated.getName()
+                                + " (" + treated.getSeverityLabel() + ")");
+                    }
+                    break;
+                }
+                case 3:
+                    queue.displayPriorityList();
+                    break;
+                case 4:
+                    System.out.println("Exiting program.");
+                    break;
+                default:
+                    System.out.println("Invalid option! Choose between 1 and 4.");
+            }
+        } while (choice != 4);
+
+        sc.close();
+    }
+}
